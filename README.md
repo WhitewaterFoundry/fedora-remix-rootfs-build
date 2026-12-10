@@ -1,5 +1,31 @@
 # fedora-remix-rootfs-build
 
+## Troubleshooting systemd and the system bus
+
+If WSL reports that it cannot start a systemd user session, or `systemctl`
+cannot connect to the bus, check the following inside the distribution:
+
+```bash
+ps -p 1 -o comm=
+rpm -q systemd-pam dbus-broker dbus-daemon
+ls -l /run/dbus/system_bus_socket
+journalctl -b -u dbus.socket -u dbus-broker.service -u dbus-daemon.service -u systemd-logind.service --no-pager
+```
+
+PID 1 should be `systemd`. If it is not, check `[boot] systemd=true` in
+`/etc/wsl.conf` and restart WSL. `systemd-pam` is needed for systemd login
+sessions; either `dbus-broker` or `dbus-daemon` is needed for the system bus,
+so both bus implementations need not be installed. If `systemd-pam` is
+missing, install it with `sudo dnf install systemd-pam`. If neither bus
+implementation is installed, install Fedora's default with
+`sudo dnf install dbus-broker`.
+
+Run `wsl --shutdown` from Windows and start the distribution again after
+installing packages. If the socket is still missing, the journal output can
+help identify a failed or masked bus unit; missing packages are not the only
+possible cause. In particular, a `pam_systemd` message about the system bus
+means the PAM module is already being loaded.
+
 ## DNF4 autoremove protected package error
 
 After a release upgrade, `dnf4 autoremove` can fail because it tries to remove
