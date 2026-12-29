@@ -76,7 +76,10 @@ function restore_sysusers() {
   # Reinstall the RPM owner because older runs could overwrite the executable.
   local package
   package="$(rpm -qf --qf '%{NAME}' "${sysusers}")" || return 1
-  sudo dnf -y reinstall "${package}" || return 1
+  sudo dnf -y upgrade "${package}" || return 1
+  if is_echo_symlink; then
+    sudo dnf -y reinstall "${package}" || return 1
+  fi
 
   # Do not report success unless the workaround symlink was replaced.
   if [[ -L "${sysusers}" || ! -f "${sysusers}" ]]; then
