@@ -58,16 +58,31 @@ function fix_wsl1() {
   fi
 }
 
+function is_echo_symlink() {
+  local sysusers=/usr/bin/systemd-sysusers
+  local target
+
+  [[ -L "${sysusers}" ]] || return 1
+  target="$(readlink "${sysusers}")" || return 1
+  [[ "${target}" == echo || "${target}" == */echo ]]
+}
+
 function restore_sysusers() {
   local sysusers=/usr/bin/systemd-sysusers
-  if is_wsl1 || [[ "$(readlink "${sysusers}")" != echo ]]; then
+  if is_wsl1 || ! is_echo_symlink; then
     return 0
   fi
 
-  # Reinstall the RPM owner because older runs could overwrite the backup.
+  # Reinstall the RPM owner because older runs could overwrite the executable.
   local package
   package="$(rpm -qf --qf '%{NAME}' "${sysusers}")" || return 1
-  sudo dnf -y reinstall "${package}"
+  sudo dnf -y reinstall "${package}" || return 1
+
+  # Do not report success unless the workaround symlink was replaced.
+  if [[ -L "${sysusers}" || ! -f "${sysusers}" ]]; then
+    return 1
+  fi
+  sudo rm -f "${sysusers}.org" || return 1
 }
 
 function dnf_install() {
