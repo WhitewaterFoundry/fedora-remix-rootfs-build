@@ -26,6 +26,35 @@ help identify a failed or masked bus unit; missing packages are not the only
 possible cause. In particular, a `pam_systemd` message about the system bus
 means the PAM module is already being loaded.
 
+### If PID 1 is still `init`
+
+In Windows PowerShell, check the distribution name and WSL version with
+`wsl --list --verbose`. After confirming `/etc/wsl.conf` contains
+`[boot]` and `systemd=true`, stop the distribution with
+`wsl --terminate <distribution-name>` and reopen it. Alternatively, use
+`wsl --shutdown` to stop all distributions.
+
+If PID 1 is still not `systemd`, collect these diagnostics inside the
+distribution, including any errors:
+
+```bash
+ps -p 1 -o pid,comm,args
+cat /etc/wsl.conf
+ls -l /sbin/init /usr/lib/systemd/systemd
+readlink -f /sbin/init
+rpm -q systemd systemd-pam dbus-broker dbus-daemon
+rpm -V systemd
+sudo journalctl -b --no-pager
+```
+
+On Fedora, `/sbin/init` should resolve to the systemd executable. Verification
+output or a missing executable may help identify a damaged installation.
+If these checks do not explain the failure, share the output and any WSL
+startup errors when requesting help; review logs and configuration for
+private information first. `WSL_ROOT_INIT=1` in the kernel command line alone
+does not establish why systemd failed to start; do not change it based solely
+on this message.
+
 ## DNF4 autoremove protected package error
 
 After a release upgrade, `dnf4 autoremove` can fail because it tries to remove
