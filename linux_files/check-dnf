@@ -1,6 +1,9 @@
 #! /bin/bash
 
 if [ -f /etc/yum.repos.d/whitewaterfoundry_fedoraremix.repo ]; then
+  if grep -qF 'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry' /etc/yum.repos.d/whitewaterfoundry_fedoraremix.repo; then
+    exit 0
+  fi
   gpgcheck_enabled=$(grep -E "^\s*gpgcheck\s*=\s*1\s*$" /etc/yum.repos.d/whitewaterfoundry_fedoraremix.repo)
 else
   gpgcheck_enabled=""
