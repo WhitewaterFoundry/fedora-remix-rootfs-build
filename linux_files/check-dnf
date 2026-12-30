@@ -7,29 +7,45 @@ if [ ! -f "${repo_file}" ]; then
   exit 1
 fi
 
-if grep -qF 'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry' "${repo_file}"; then
-  required_settings=(
-    'baseurl=https://wwffedorastgad6cebe3ac32.z6.web.core.windows.net/staging/fedora/$releasever/$basearch/'
-    'enabled=1'
-    'gpgcheck=1'
-    'repo_gpgcheck=1'
-    'gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry'
-    'sslverify=1'
-  )
+awk '
+  function trim(value) {
+    gsub(/^[[:space:]]+|[[:space:]]+$/, "", value)
+    return value
+  }
+  function fail(message) {
+    print "Whitewater Foundry Fedora Remix repository configuration: " message > "/dev/stderr"
+    exit 1
+  }
+  /^[[:space:]]*\[/ {
+    section = trim($0)
+    active = (section == "[whitewaterfoundry_fedoraremix]")
+    if (active) sections++
+    next
+  }
+  active && /^[[:space:]]*[^#;[:space:]][^=]*=/ {
+    separator = index($0, "=")
+    key = tolower(trim(substr($0, 1, separator - 1)))
+    if (key == "baseurl" || key == "enabled" || key == "gpgcheck" ||
+        key == "repo_gpgcheck" || key == "gpgkey" || key == "sslverify") {
+      count[key]++
+      value[key] = trim(substr($0, separator + 1))
+    }
+  }
+  END {
+    if (sections != 1) fail("expected exactly one repository section")
+    for (key in count) {
+      if (count[key] != 1) fail("duplicate setting: " key)
+    }
+    if (value["baseurl"] ~ /^https:\/\/packagecloud\.io\/whitewaterfoundry\/fedoraremix\// &&
+        value["gpgkey"] != "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry") exit 0
 
-  for setting in "${required_settings[@]}"; do
-    if ! grep -qxF "${setting}" "${repo_file}"; then
-      echo "Whitewater Foundry Fedora Remix repository configuration is insecure or incomplete: ${setting}" >&2
-      exit 1
-    fi
-  done
-
-  exit 0
-fi
-
-if grep -qF 'packagecloud.io/whitewaterfoundry/fedoraremix/' "${repo_file}"; then
-  exit 0
-fi
-
-echo "Whitewater Foundry Fedora Remix repository configuration is unrecognized." >&2
-exit 1
+    if (value["baseurl"] !~ /^https:\/\/[^[:space:]]+\/\$releasever\/\$basearch\/?$/)
+      fail("invalid Azure base URL")
+    if (value["enabled"] != "1") fail("enabled must be 1")
+    if (value["gpgcheck"] != "1") fail("gpgcheck must be 1")
+    if (value["repo_gpgcheck"] != "1") fail("repo_gpgcheck must be 1")
+    if (value["gpgkey"] != "file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry")
+      fail("unexpected signing key")
+    if (value["sslverify"] != "1") fail("sslverify must be 1")
+  }
+' "${repo_file}"

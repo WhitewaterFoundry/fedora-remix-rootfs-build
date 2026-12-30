@@ -29,8 +29,10 @@ key_data=$(gpg --batch --show-keys --with-colons --with-fingerprint "${key_sourc
 fingerprint=$(printf '%s\n' "${key_data}" | awk -F: '$1 == "fpr" { print toupper($10); exit }')
 identity=$(printf '%s\n' "${key_data}" | awk -F: '$1 == "uid" { print $10; exit }')
 key_type_size=$(printf '%s\n' "${key_data}" | awk -F: '$1 == "pub" { print $4 ":" $3; exit }')
+public_key_count=$(printf '%s\n' "${key_data}" | awk -F: '$1 == "pub" { count++ } END { print count+0 }')
 
-if [[ "${fingerprint}" != "DCC576D27BB5DCE6AC8A48073F5C976A2D08E21C" ||
+if [[ "${public_key_count}" != "1" ||
+      "${fingerprint}" != "DCC576D27BB5DCE6AC8A48073F5C976A2D08E21C" ||
       "${identity}" != "Whitewater Foundry RPM Repository <info@whitewaterfoundry.com>" ||
       "${key_type_size}" != "1:4096" ]]; then
   echo "Error: the Whitewater Foundry repository key did not match its pinned identity." >&2
