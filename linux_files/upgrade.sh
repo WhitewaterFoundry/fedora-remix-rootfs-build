@@ -222,9 +222,7 @@ sudo rm -f /etc/yum.repos.d/wslutilties.repo
 fix_wsl1
 
 source /etc/os-release
-if [[ "${VERSION_ID}" == "44" ]]; then
-  configure_fedoraremix_azure_repo || exit 1
-fi
+configure_fedoraremix_azure_repo || exit 1
 
 # Keep the protected package from being selected as an unused dependency by DNF4.
 if command -v dnf4 >/dev/null 2>&1 && rpm -q grub2-tools-minimal >/dev/null 2>&1; then
@@ -304,9 +302,6 @@ if [[ "$(uname -m)" == "x86_64" ]]; then
     if [[ ${VERSION_ID} -eq ${target_version[i]} && $(sudo dnf info --installed mesa-libGL | grep -c "${mesa_version[i]}") == 0 ]]; then
 
       sudo dnf versionlock delete mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-vdpau-drivers mesa-libEGL mesa-libgbm mesa-libxatracker mesa-vulkan-drivers
-      if [[ ${target_version[i]} -ne 44 ]]; then
-        curl -s https://packagecloud.io/install/repositories/whitewaterfoundry/fedoraremix/script.rpm.sh | sudo env os=fedora dist="${VERSION_ID}" bash
-      fi
       dnf_install --allowerasing mesa-dri-drivers-"${mesa_version[i]}" mesa-libGL-"${mesa_version[i]}" mesa-libEGL-"${mesa_version[i]}" mesa-libgbm-"${mesa_version[i]}" mesa-vulkan-drivers-"${mesa_version[i]}" glx-utils libva-utils
       if [[ ${target_version[i]} -eq 44 ]]; then
         sudo dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-libEGL mesa-libgbm mesa-vulkan-drivers

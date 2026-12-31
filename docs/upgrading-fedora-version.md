@@ -11,26 +11,28 @@ the previous one (e.g. `43`).
 ## 1. Prerequisites outside this repository
 
 Fedora Remix packages and WSLU packages use separate Whitewater Foundry
-repositories. Fedora 44 Fedora Remix packages use the signed Azure repository
-for both supported architectures; older Fedora Remix package sets continue to
-use Packagecloud where required. WSLU remains on Packagecloud for all Fedora
-versions.
+repositories. The upgrade script migrates Fedora Remix to the signed Azure
+repository on every Fedora release. Fedora 43 and 44 have Azure repositories
+for both supported architectures; a release without Azure metadata fails the
+refresh after its repository configuration is changed. WSLU remains on
+Packagecloud for all Fedora versions. Image creation still uses Packagecloud
+for releases other than Fedora 44.
 
 | Repository | Package(s) | Notes |
 |------------|------------|-------|
-| Fedora Remix Azure repository | Fedora 44 custom Mesa (`x86_64`) and `gdk-pixbuf2-2.42.*` compatibility RPMs (`x86_64`, `aarch64`) | Signed repository metadata and RPMs; the pinned public key is `linux_files/RPM-GPG-KEY-whitewaterfoundry`. |
-| [`whitewaterfoundry/fedoraremix`](https://packagecloud.io/whitewaterfoundry/fedoraremix) | Custom Mesa and compatibility RPMs for older Fedora releases | Keep using Packagecloud for releases not present in Azure. |
+| Fedora Remix Azure repository | Fedora 43 and 44 custom Mesa (`x86_64`) and `gdk-pixbuf2-2.42.*` compatibility RPMs (`x86_64`, `aarch64`) | Signed repository metadata and RPMs; the pinned public key is `linux_files/RPM-GPG-KEY-whitewaterfoundry`. |
+| [`whitewaterfoundry/fedoraremix`](https://packagecloud.io/whitewaterfoundry/fedoraremix) | Custom Mesa and compatibility RPMs for older image builds | The upgrade script replaces this configuration with Azure. |
 | [`whitewaterfoundry/wslu`](https://packagecloud.io/whitewaterfoundry/wslu) | `wslu` (noarch) | Remains on Packagecloud; do not migrate or alter its repository setup. |
 
-Check Fedora 44 Azure metadata for each architecture with:
+Check Azure metadata for the intended Fedora version and each architecture:
 
 ```bash
 curl -fsSL https://wwffedorastgad6cebe3ac32.z6.web.core.windows.net/staging/fedora/44/x86_64/repodata/repomd.xml
 curl -fsSL https://wwffedorastgad6cebe3ac32.z6.web.core.windows.net/staging/fedora/44/aarch64/repodata/repomd.xml
 ```
 
-For older Packagecloud Fedora Remix releases, check the matching `fedora/N`
-repository there.
+Replace `44` with the intended release; publish its signed metadata before
+running upgrades for that release.
 
 To choose the Mesa version, check what Fedora ships in
 `https://dl.fedoraproject.org/pub/fedora/linux/updates/N/Everything/x86_64/Packages/m/`
@@ -75,9 +77,8 @@ Change the version passed to the build script:
   The two arrays are index-aligned and must stay the same length.
 - Fedora 44 x86_64 custom Mesa has `mesa-dri-drivers` provide
   `mesa-va-drivers`; do not install or version-lock a separate VA-driver RPM.
-- Fedora 44 repository setup uses the shared helper and repository template;
-  older Fedora Remix repositories and the Packagecloud WSLU repository remain
-  separate.
+- Upgrade repository setup uses the shared helper for all Fedora releases;
+  the Packagecloud WSLU repository remains separate.
 - Review the version-specific workarounds and extend them if the new release
   is still affected. For Fedora 44 the WSL1 gdk-pixbuf/glycin workaround
   (`ensure_wsl1_pixbuf_compat`) was changed from `== 43` to `>= 43` because

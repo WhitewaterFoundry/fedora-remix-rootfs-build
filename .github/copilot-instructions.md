@@ -19,7 +19,7 @@ There is no single-test command. Validate by importing the resulting `x64/instal
 ## Architecture
 
 - `create-targz.sh` is the core build. It uses `mock --init --forcearch` and `dnf --installroot` to bootstrap a minimal Fedora chroot, copies files from `linux_files/` into specific rootfs paths (e.g. `00-remix.sh` → `/etc/profile.d/`, `systemctl3.py` → `/usr/local/bin/wslsystemctl`, sudoers files → `/etc/sudoers.d/`), configures Fedora 44 `fedoraremix` from the shared signed Azure repo setup, retains Packagecloud `fedoraremix` for older releases, and keeps `wslu` on Packagecloud. The copy destinations are hardcoded in the script — adding a file to `linux_files/` does nothing until `create-targz.sh` copies it.
-- `linux_files/upgrade.sh` ships inside the image (`/usr/local/bin/upgrade.sh`) and upgrades existing installs; it downloads `os-release-${VERSION_ID}` from GitHub `master` at runtime.
+- `linux_files/upgrade.sh` ships inside the image (`/usr/local/bin/upgrade.sh`) and upgrades existing installs; it migrates the Fedora Remix repo to Azure on every release and downloads `os-release-${VERSION_ID}` from GitHub `master` at runtime. Releases without Azure metadata fail after repository configuration changes.
 - `azure-pipelines.yml` + `debootstrap_architecture_template.yml` run the build per architecture on Fedora agents (triggered on `master`); the template invokes `create-targz.sh` with a hardcoded Fedora version.
 - `update-targz*.sh`, `Vagrantfile`, `copy_images.sh`, `restore-backups.sh` are auxiliary tooling for updating/copying an existing tarball in a Vagrant VM.
 
