@@ -49,16 +49,12 @@ function rooted_path() {
 
 key_target=$(rooted_path etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry)
 repo_target=$(rooted_path etc/yum.repos.d/whitewaterfoundry_fedoraremix.repo)
-helper_dir=$(rooted_path usr/local/libexec/fedoraremix-repo-setup)
 dnf_conf=$(rooted_path etc/dnf/dnf.conf)
 
 install -D -m 0644 "${key_source}" "${key_target}"
 rpm --root "${install_root}" --import "${key_target}"
 install -D -m 0644 "${repo_source}" "${repo_target}"
 rm -f -- "$(rooted_path etc/yum.repos.d/whitewaterfoundry_fedoraremix-source.repo)"
-install -D -m 0644 "${key_source}" "${helper_dir}/RPM-GPG-KEY-whitewaterfoundry"
-install -D -m 0644 "${repo_source}" "${helper_dir}/whitewaterfoundry_fedoraremix.repo"
-install -D -m 0755 "${BASH_SOURCE[0]}" "${helper_dir}/setup-fedoraremix-repo.sh"
 
 if [[ -f "${dnf_conf}" ]]; then
   sed -i 's/^[[:space:]]*gpgcheck[[:space:]]*=.*/gpgcheck=1/' "${dnf_conf}"
