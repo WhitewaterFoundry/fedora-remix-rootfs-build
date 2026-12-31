@@ -165,7 +165,6 @@ EOF
     repo_setup_dir="${TMPDIR}/dist/var/tmp/fedoraremix-repo-setup"
     mkdir -p "${repo_setup_dir}"
     cp "${origin_dir}"/linux_files/RPM-GPG-KEY-whitewaterfoundry "${repo_setup_dir}/"
-    cp "${origin_dir}"/linux_files/whitewaterfoundry_fedoraremix.repo "${repo_setup_dir}/"
     cp "${origin_dir}"/linux_files/setup-fedoraremix-repo.sh "${repo_setup_dir}/"
     systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<'EOF'
 dnf -y install gnupg2

@@ -27,7 +27,7 @@ There is no single-test command. Validate by importing the resulting `x64/instal
 
 - Fedora version bumps touch several places that must stay in sync: new `linux_files/os-release-N`, `version_id=${3:-N}` default in `create-targz.sh`, the version in `debootstrap_architecture_template.yml`, and `mesa_version`/`target_version` in `linux_files/upgrade.sh`. **Follow `docs/upgrading-fedora-version.md`** for the full procedure.
 - `mesa_version` in `create-targz.sh`: the build installs the **last** array entry, so append new versions. In `upgrade.sh`, `mesa_version` and `target_version` are index-aligned and must have equal length.
-- The shared Fedora Remix Azure configuration is in `linux_files/whitewaterfoundry_fedoraremix.repo`; `setup-fedoraremix-repo.sh` verifies and imports its pinned key. Keep WSLU on its existing Packagecloud flow.
+- The shared Fedora Remix Azure configuration is written by `linux_files/setup-fedoraremix-repo.sh`, which also verifies and imports its pinned key. Keep WSLU on its existing Packagecloud flow.
 - Mesa uses the custom WSL (d3d12) build on x86_64 only; ARM64 uses stock Fedora Mesa.
 - Work flows `development` → `master`; merging to `master` triggers the release build, and `upgrade.sh`/`os-release-N` must exist on `master` before users run upgrades.
 - Scripts support both WSL1 and WSL2; workarounds in `upgrade.sh` are version-gated (e.g. `ensure_wsl1_pixbuf_compat` for `>= 43`) — extend rather than remove them.

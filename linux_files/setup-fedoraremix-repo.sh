@@ -11,10 +11,9 @@ install_root=$(cd -- "${install_root}" && pwd)
 
 source_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 key_source="${source_dir}/RPM-GPG-KEY-whitewaterfoundry"
-repo_source="${source_dir}/whitewaterfoundry_fedoraremix.repo"
 
-if [[ ! -f "${key_source}" || ! -f "${repo_source}" ]]; then
-  echo "Error: repository setup assets are missing from ${source_dir}." >&2
+if [[ ! -f "${key_source}" ]]; then
+  echo "Error: repository key is missing from ${source_dir}." >&2
   exit 1
 fi
 if ! command -v gpg >/dev/null 2>&1; then
@@ -53,7 +52,17 @@ dnf_conf=$(rooted_path etc/dnf/dnf.conf)
 
 install -D -m 0644 "${key_source}" "${key_target}"
 rpm --root "${install_root}" --import "${key_target}"
-install -D -m 0644 "${repo_source}" "${repo_target}"
+install -D -m 0644 /dev/stdin "${repo_target}" <<'EOF'
+[whitewaterfoundry_fedoraremix]
+name=Whitewater Foundry - Fedora Remix for WSL
+baseurl=https://wwffedorastgad6cebe3ac32.z6.web.core.windows.net/staging/fedora/$releasever/$basearch/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-whitewaterfoundry
+sslverify=1
+metadata_expire=300
+EOF
 rm -f -- "$(rooted_path etc/yum.repos.d/whitewaterfoundry_fedoraremix-source.repo)"
 
 if [[ -f "${dnf_conf}" ]]; then

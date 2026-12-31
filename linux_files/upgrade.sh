@@ -80,7 +80,7 @@ function configure_fedoraremix_azure_repo() {
 
   local repo_setup_dir
   repo_setup_dir=$(mktemp -d) || return 1
-  for asset in RPM-GPG-KEY-whitewaterfoundry whitewaterfoundry_fedoraremix.repo setup-fedoraremix-repo.sh; do
+  for asset in RPM-GPG-KEY-whitewaterfoundry setup-fedoraremix-repo.sh; do
     if ! curl -L -f "${base_url}/linux_files/${asset}" -o "${repo_setup_dir}/${asset}"; then
       echo "Error: failed to download Fedora Remix repository setup asset ${asset}." >&2
       rm -rf -- "${repo_setup_dir}"
