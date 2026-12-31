@@ -90,7 +90,7 @@ function restore_sysusers() {
 
 function dnf_install() {
   if is_wsl1; then
-    sudo dnf -y install --nogpgcheck --no-best "$@"
+    sudo dnf -y install --no-best "$@"
   else
     sudo dnf -y install "$@"
   fi
@@ -98,7 +98,7 @@ function dnf_install() {
 
 function dnf_update() {
   if is_wsl1; then
-    sudo dnf -y update --nogpgcheck --no-best "$@"
+    sudo dnf -y update --no-best "$@"
   else
     sudo dnf -y update "$@"
   fi
@@ -106,9 +106,37 @@ function dnf_update() {
 
 function dnf_downgrade() {
   if is_wsl1; then
-    sudo dnf -y downgrade --nogpgcheck "$@"
+    sudo dnf -y downgrade "$@"
   else
     sudo dnf -y downgrade "$@"
+  fi
+}
+
+function configure_fedoraremix_azure_repo() {
+  if ! command -v gpg >/dev/null 2>&1; then
+    sudo dnf -y --disablerepo='*' --enablerepo=fedora --enablerepo=updates install gnupg2 || return 1
+  fi
+
+  local repo_setup_dir
+  repo_setup_dir=$(mktemp -d) || return 1
+  for asset in RPM-GPG-KEY-whitewaterfoundry setup-fedoraremix-repo.sh; do
+    if ! curl -L -f "${base_url}/linux_files/${asset}" -o "${repo_setup_dir}/${asset}"; then
+      echo "Error: failed to download Fedora Remix repository setup asset ${asset}." >&2
+      rm -rf -- "${repo_setup_dir}"
+      return 1
+    fi
+  done
+
+  if ! sudo bash "${repo_setup_dir}/setup-fedoraremix-repo.sh" /; then
+    echo "Error: failed to verify or install the Fedora Remix repository key/configuration." >&2
+    rm -rf -- "${repo_setup_dir}"
+    return 1
+  fi
+  rm -rf -- "${repo_setup_dir}"
+
+  if ! sudo dnf -y makecache --refresh --disablerepo='*' --enablerepo=whitewaterfoundry_fedoraremix; then
+    echo "Error: Azure Fedora Remix repository metadata refresh failed; no Packagecloud fallback will be used." >&2
+    return 1
   fi
 }
 
@@ -193,6 +221,9 @@ fi
 sudo rm -f /etc/yum.repos.d/wslutilties.repo
 fix_wsl1
 
+source /etc/os-release
+configure_fedoraremix_azure_repo || exit 1
+
 # Keep the protected package from being selected as an unused dependency by DNF4.
 if command -v dnf4 >/dev/null 2>&1 && rpm -q grub2-tools-minimal >/dev/null 2>&1; then
   sudo dnf4 mark install grub2-tools-minimal || echo "Warning: could not mark grub2-tools-minimal as user-installed for DNF4." >&2
@@ -271,10 +302,13 @@ if [[ "$(uname -m)" == "x86_64" ]]; then
     if [[ ${VERSION_ID} -eq ${target_version[i]} && $(sudo dnf info --installed mesa-libGL | grep -c "${mesa_version[i]}") == 0 ]]; then
 
       sudo dnf versionlock delete mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-vdpau-drivers mesa-libEGL mesa-libgbm mesa-libxatracker mesa-vulkan-drivers
-      curl -s https://packagecloud.io/install/repositories/whitewaterfoundry/fedoraremix/script.rpm.sh | sudo env os=fedora dist="${VERSION_ID}" bash
       dnf_install --allowerasing mesa-dri-drivers-"${mesa_version[i]}" mesa-libGL-"${mesa_version[i]}" mesa-libEGL-"${mesa_version[i]}" mesa-libgbm-"${mesa_version[i]}" mesa-vulkan-drivers-"${mesa_version[i]}" glx-utils libva-utils
-      dnf_install mesa-va-drivers-"${mesa_version[i]}"
-      sudo dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+      if [[ ${target_version[i]} -eq 44 ]]; then
+        sudo dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+      else
+        dnf_install mesa-va-drivers-"${mesa_version[i]}"
+        sudo dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+      fi
     fi
   done
 else

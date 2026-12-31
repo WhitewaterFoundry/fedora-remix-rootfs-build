@@ -159,26 +159,47 @@ dnf -y autoremove
 dnf -y clean all
 EOF
 
-  echo "##[section] 'Setup Whitewater Foundry repo"
-  systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<EOF
+  echo "##[section] Setup Whitewater Foundry Fedora Remix repository"
+  if [ "${version_id}" -eq 44 ]; then
+    # Not /tmp: systemd-nspawn mounts a private tmpfs over it
+    repo_setup_dir="${TMPDIR}/dist/var/tmp/fedoraremix-repo-setup"
+    mkdir -p "${repo_setup_dir}"
+    cp "${origin_dir}"/linux_files/RPM-GPG-KEY-whitewaterfoundry "${repo_setup_dir}/"
+    cp "${origin_dir}"/linux_files/setup-fedoraremix-repo.sh "${repo_setup_dir}/"
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<'EOF'
+dnf -y install gnupg2
+EOF
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash \
+      /var/tmp/fedoraremix-repo-setup/setup-fedoraremix-repo.sh /
+    rm -rf -- "${repo_setup_dir}"
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<'EOF'
+dnf -y makecache --refresh --disablerepo='*' --enablerepo=whitewaterfoundry_fedoraremix
+EOF
+  else
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<EOF
 curl -s https://packagecloud.io/install/repositories/whitewaterfoundry/fedoraremix/script.rpm.sh | env os=fedora dist=${version_id} bash
 dnf update --refresh
 EOF
+  fi
 
   echo "##[section] 'Install MESA"
   if [ "$arch" = "x86_64" ]; then
     declare -a mesa_version=('24.1.2-7_wsl.fc40' '24.2.5-1_wsl_2.fc41' '25.0.4-2_wsl_3.fc42' '25.3.6-2_wsl.fc43' '26.2.4-1_wsl.fc44')
     local i=$((${#mesa_version[@]} - 1))
-    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<EOF
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash -e <<EOF
 dnf -y install 'dnf-command(versionlock)'
-dnf -y install --allowerasing --nogpgcheck mesa-dri-drivers-"${mesa_version[i]}" mesa-libGL-"${mesa_version[i]}" mesa-libEGL-"${mesa_version[i]}" mesa-libgbm-"${mesa_version[i]}" mesa-vulkan-drivers-"${mesa_version[i]}" glx-utils libva-utils
-dnf -y install --allowerasing --nogpgcheck mesa-va-drivers-"${mesa_version[i]}"
-dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+dnf -y install --allowerasing mesa-dri-drivers-"${mesa_version[i]}" mesa-libGL-"${mesa_version[i]}" mesa-libEGL-"${mesa_version[i]}" mesa-libgbm-"${mesa_version[i]}" mesa-vulkan-drivers-"${mesa_version[i]}" glx-utils libva-utils
+if [ "${version_id}" -eq 44 ]; then
+  dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+else
+  dnf -y install --allowerasing mesa-va-drivers-"${mesa_version[i]}"
+  dnf versionlock add mesa-dri-drivers mesa-libGL mesa-filesystem mesa-libglapi mesa-va-drivers mesa-libEGL mesa-libgbm mesa-vulkan-drivers
+fi
 
 /usr/sbin/groupadd -g 44 wsl-video
 EOF
   else
-    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash <<EOF
+    systemd-nspawn -q --resolv-conf="replace-host" -D "${TMPDIR}"/dist --pipe /bin/bash -e <<EOF
 dnf -y install --allowerasing mesa-dri-drivers mesa-libGL mesa-va-drivers mesa-libEGL mesa-libgbm mesa-vulkan-drivers glx-utils libva-utils
 
 /usr/sbin/groupadd -g 44 wsl-video
