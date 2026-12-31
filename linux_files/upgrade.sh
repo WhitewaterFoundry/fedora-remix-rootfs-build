@@ -16,8 +16,12 @@ fi
 # WSL detection helpers
 # ----------------------------
 function is_wsl1() {
-  # Existing convention in this script: WSL2 env var empty => WSL1
-  [[ -z "${WSL2:-}" ]]
+  local kernel_release
+  kernel_release="$(uname -r)" || return 1
+
+  # WSL1 reports a Windows build number in its synthetic kernel release.
+  # This is available even when sudo resets the shell environment.
+  [[ "${kernel_release,,}" =~ ^4\.4\.0-[0-9]+-microsoft$ ]]
 }
 
 function has_memfd() {
@@ -38,15 +42,50 @@ function rpm_ver_lt() {
 }
 
 function fix_wsl1() {
-  if is_wsl1; then
-    sudo rm -f /var/lib/rpm/.rpm.lock
-    # If WSL1 fix systemd upgrades
-    if pushd /bin >/dev/null; then
-      sudo mv -f systemd-sysusers{,.org}
-      sudo ln -s echo systemd-sysusers
-      popd >/dev/null || true
-    fi
+  if ! is_wsl1; then
+    return 0
   fi
+
+  sudo rm -f /var/lib/rpm/.rpm.lock
+
+  local sysusers=/usr/bin/systemd-sysusers
+  # Preserve the original executable across repeated calls.
+  if [[ -f "${sysusers}" && ! -L "${sysusers}" ]]; then
+    sudo mv -f "${sysusers}" "${sysusers}.org" || return 1
+  fi
+  if [[ ! -e "${sysusers}" && ! -L "${sysusers}" && -f "${sysusers}.org" ]]; then
+    sudo ln -sT echo "${sysusers}"
+  fi
+}
+
+function is_echo_symlink() {
+  local sysusers=/usr/bin/systemd-sysusers
+  local target
+
+  [[ -L "${sysusers}" ]] || return 1
+  target="$(readlink "${sysusers}")" || return 1
+  [[ "${target}" == echo || "${target}" == */echo ]]
+}
+
+function restore_sysusers() {
+  local sysusers=/usr/bin/systemd-sysusers
+  if is_wsl1 || ! is_echo_symlink; then
+    return 0
+  fi
+
+  # Reinstall the RPM owner because older runs could overwrite the executable.
+  local package
+  package="$(rpm -qf --qf '%{NAME}' "${sysusers}")" || return 1
+  sudo dnf -y upgrade "${package}" || return 1
+  if is_echo_symlink; then
+    sudo dnf -y reinstall "${package}" || return 1
+  fi
+
+  # Do not report success unless the workaround symlink was replaced.
+  if [[ -L "${sysusers}" || ! -f "${sysusers}" ]]; then
+    return 1
+  fi
+  sudo rm -f "${sysusers}.org" || return 1
 }
 
 function dnf_install() {
@@ -173,6 +212,11 @@ function ensure_wsl1_pixbuf_compat() {
     sudo gdk-pixbuf-query-loaders --update-cache >/dev/null 2>&1 || true
   fi
 }
+
+if ! restore_sysusers; then
+  echo "Error: could not restore the systemd-sysusers executable." >&2
+  exit 1
+fi
 
 sudo rm -f /etc/yum.repos.d/wslutilties.repo
 fix_wsl1
